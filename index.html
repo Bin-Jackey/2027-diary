@@ -1207,9 +1207,14 @@ const original=show;show=function(p){if(p!=='ledgerPage'&&key)lock();original(p)
  for(const b of [data,att,text,sticker])if(b)items.append(b);
  const indicator=document.createElement('span');indicator.className='v78-indicator';indicator.setAttribute('aria-hidden','true');
  function update(){indicator.classList.toggle('done',!!att?.classList.contains('is-done'));indicator.classList.toggle('warn',!!data?.textContent.includes('충돌'));toggle.title=(data?.textContent||'데이터 관리')+' · '+(att?.textContent||'출석');}
- function set(open){items.hidden=!open;toggle.setAttribute('aria-expanded',String(open));toggle.textContent=open?'× 메뉴 접기':'☰ 리모컨';toggle.append(indicator);update();}
- toggle.onclick=()=>{const open=items.hidden;if(!open){const panel=document.querySelector('.sticker-library:not([hidden])');panel?.querySelector('.library-bar button')?.click();if(!document.getElementById('attendanceBar')?.hidden)setAttendanceOpen(false);const center=document.getElementById('dataCenter');if(center)center.hidden=true;}set(open)};
+ let menuOpen=false;
+ function set(open){menuOpen=!!open;items.hidden=!menuOpen;remote.classList.toggle('is-open',menuOpen);toggle.setAttribute('aria-expanded',String(menuOpen));toggle.textContent=menuOpen?'× 메뉴 접기':'☰ 리모컨';toggle.append(indicator);update();}
+ toggle.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();set(!menuOpen);});
  for(const b of [data,att,text,sticker])b?.addEventListener('click',()=>set(false));
+ document.addEventListener('pointerdown',e=>{if(menuOpen&&!remote.contains(e.target))set(false);});
+ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&menuOpen){set(false);toggle.focus();}});
  const observer=new MutationObserver(update);if(att)observer.observe(att,{attributes:true,attributeFilter:['class'],childList:true,subtree:true});if(data)observer.observe(data,{childList:true,characterData:true,subtree:true});set(false);
 })();
-</script></body></html>
+</script><style>
+.v78-remote{z-index:170;pointer-events:none;isolation:isolate}.v78-remote-toggle,.v78-remote-items{pointer-events:auto}.v78-remote:not(.is-open)>.v78-remote-items{display:none!important;visibility:hidden!important;pointer-events:none!important}.v78-remote.is-open>.v78-remote-items{display:flex!important;visibility:visible;max-height:calc(100dvh - 90px);overflow-y:auto}.v78-remote .library-launch{position:static!important;inset:auto!important;transform:none!important;float:none!important}.v78-remote .library-launch[hidden]{display:none!important}.v78-remote-toggle{touch-action:manipulation;flex-shrink:0}.v78-remote-toggle:focus-visible{outline:2px solid #638b6b;outline-offset:3px}
+</style></body></html>
