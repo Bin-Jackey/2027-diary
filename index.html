@@ -1202,19 +1202,20 @@ const original=show;show=function(p){if(p!=='ledgerPage'&&key)lock();original(p)
  }
  const sticker=[...document.querySelectorAll('button.library-launch')].find(b=>b.textContent.includes('스티커 모음'));
  const text=document.querySelector('.text-sticker-launch'),att=document.getElementById('attendanceLaunch'),data=document.getElementById('dataLaunch');
- const remote=document.createElement('div');remote.className='v78-remote';const items=document.createElement('div');items.className='v78-remote-items';items.id='v78RemoteItems';remote.append(items);
- const toggle=document.createElement('button');toggle.type='button';toggle.className='v78-remote-toggle';toggle.setAttribute('aria-controls',items.id);remote.append(toggle);document.body.append(remote);
- for(const b of [data,att,text,sticker])if(b)items.append(b);
- const indicator=document.createElement('span');indicator.className='v78-indicator';indicator.setAttribute('aria-hidden','true');
- function update(){indicator.classList.toggle('done',!!att?.classList.contains('is-done'));indicator.classList.toggle('warn',!!data?.textContent.includes('충돌'));toggle.title=(data?.textContent||'데이터 관리')+' · '+(att?.textContent||'출석');}
- let menuOpen=false;
- function set(open){menuOpen=!!open;items.hidden=!menuOpen;remote.classList.toggle('is-open',menuOpen);toggle.setAttribute('aria-expanded',String(menuOpen));toggle.textContent=menuOpen?'× 메뉴 접기':'☰ 리모컨';toggle.append(indicator);update();}
- toggle.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();set(!menuOpen);});
- for(const b of [data,att,text,sticker])b?.addEventListener('click',()=>set(false));
- document.addEventListener('pointerdown',e=>{if(menuOpen&&!remote.contains(e.target))set(false);});
- document.addEventListener('keydown',e=>{if(e.key==='Escape'&&menuOpen){set(false);toggle.focus();}});
- const observer=new MutationObserver(update);if(att)observer.observe(att,{attributes:true,attributeFilter:['class'],childList:true,subtree:true});if(data)observer.observe(data,{childList:true,characterData:true,subtree:true});set(false);
+ const remote=document.createElement('details');remote.className='v80-remote';
+ const toggle=document.createElement('summary');toggle.textContent='☰ 리모컨';remote.append(toggle);
+ const items=document.createElement('div');items.className='v80-items';remote.append(items);document.body.append(remote);
+ const indicator=document.createElement('span');indicator.className='v78-indicator';toggle.append(indicator);
+ const pairs=[];
+ for(const original of [data,att,text,sticker]){if(!original)continue;original.classList.add('v80-original');const proxy=document.createElement('button');proxy.type='button';items.append(proxy);pairs.push([original,proxy]);proxy.addEventListener('click',()=>{remote.open=false;original.click();});}
+ function update(){for(const [original,proxy] of pairs){proxy.hidden=original.hidden;proxy.disabled=original.disabled;proxy.textContent=original.textContent.trim();}indicator.classList.toggle('done',!!att?.classList.contains('is-done'));indicator.classList.toggle('warn',!!data?.textContent.includes('충돌'));}
+ remote.addEventListener('toggle',()=>{toggle.firstChild.nodeValue=remote.open?'× 메뉴 접기':'☰ 리모컨';update();});
+ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&remote.open){remote.open=false;toggle.focus();}});
+ const observer=new MutationObserver(update);for(const [original] of pairs)observer.observe(original,{attributes:true,attributeFilter:['class','hidden','disabled'],childList:true,characterData:true,subtree:true});update();
+
 })();
 </script><style>
 .v78-remote{z-index:170;pointer-events:none;isolation:isolate}.v78-remote-toggle,.v78-remote-items{pointer-events:auto}.v78-remote:not(.is-open)>.v78-remote-items{display:none!important;visibility:hidden!important;pointer-events:none!important}.v78-remote.is-open>.v78-remote-items{display:flex!important;visibility:visible;max-height:calc(100dvh - 90px);overflow-y:auto}.v78-remote .library-launch{position:static!important;inset:auto!important;transform:none!important;float:none!important}.v78-remote .library-launch[hidden]{display:none!important}.v78-remote-toggle{touch-action:manipulation;flex-shrink:0}.v78-remote-toggle:focus-visible{outline:2px solid #638b6b;outline-offset:3px}
+</style><style>
+.v80-original{display:none!important}.v80-remote{position:fixed;right:16px;bottom:16px;z-index:10000;pointer-events:auto;max-width:calc(100vw - 32px);font:inherit;color:#405447}.v80-remote>summary{display:block;list-style:none;cursor:pointer;user-select:none;touch-action:manipulation;border:1px solid #b8c7b5;border-radius:16px;background:#f5f6ed;padding:13px 16px;box-shadow:0 4px 18px #35463830;font-weight:700;text-align:center}.v80-remote>summary::-webkit-details-marker{display:none}.v80-items{position:absolute;bottom:calc(100% + 9px);right:0;min-width:155px;max-height:calc(100dvh - 95px);overflow:auto;background:#f4f5ed;border:1px solid #c7d2c6;padding:8px;border-radius:16px;box-shadow:0 5px 22px #35463830}.v80-remote:not([open])>.v80-items{display:none!important}.v80-items button{display:block;width:100%;padding:10px 12px;margin:4px 0;border:1px solid #c7d2c6;border-radius:10px;background:#fafaf4;color:#405447;cursor:pointer;white-space:nowrap}.v80-items button[hidden]{display:none!important}.v80-remote .v78-indicator{display:inline-block;width:7px;height:7px;margin-left:7px;border-radius:50%;background:#c98d50}.v80-remote .v78-indicator.done{background:#638b6b}.v80-remote .v78-indicator.warn{background:#b34d42}.cloud-locked .v80-remote{display:none!important}body:has(.v80-remote) #attendanceBar,body:has(.v80-remote) #dataCenter,body:has(.v80-remote) .sticker-library{bottom:76px}body:has(.v80-remote) #attendanceBar,body:has(.v80-remote) #dataCenter{max-height:calc(100dvh - 90px)}@media print{.v80-remote{display:none!important}}
 </style></body></html>
