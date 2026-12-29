@@ -1660,7 +1660,7 @@ let key=today(),editing=false,seen='',last=state;
 const esc=x=>String(x).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;');
 const db=()=>state.timetable||{},set=(group,k,v)=>{let a=(state.timetable??={})[group]??={};if(v===null)delete a[k];else a[k]=v;save();draw()};
 const base=i=>[['00:00','수면',4],['06:30','기상 · 체중 측정 · 환기 · 방 정리',0],['07:00','샤워 · 외모 관리 · 출근 준비',0],['07:45','출근',0],['08:20','모닝커피와 휴식',4],['08:30',['주간 목표 설정','경제 뉴스','자격증 기출문제','상담심리 독서','가계부 점검'][i],1],['08:45','업무 준비',2],['09:00','오전 업무',2],['12:00','점심 식사와 산책',3],['13:00','오후 업무',2],['18:00','퇴근과 걷기 운동',3],['19:10','저녁 식사와 휴식',0],['20:00','샤워와 자기관리',0],['20:20',['자유시간','직업상담사 공부','자유시간','재테크 공부','자유시간과 약속'][i],i===1||i===3?1:4],['21:00','자유시간',4],['22:40','다이어리 작성 · 내일 준비',0],['23:00','취침 준비',0],['23:30','수면',4]];
-const rows=k=>db().plan?.[idx(k)]||base(idx(k)),skip=k=>db().off?.[k],weekend=k=>idx(k)>4;
+const regular=k=>db().plan?.[idx(k)]||base(idx(k)),special=k=>db().dates?.[k],rows=k=>special(k)||regular(k),skip=k=>!special(k)&&db().off?.[k],weekend=k=>idx(k)>4;
 const list=k=>db().checks?.[k]||(idx(k)===5?['운전 연습','작심한주 운영과 기획','외출 또는 새로운 경험','개인 프로젝트','취미생활']:['방 청소와 침구 정리','식단 계획과 장보기','카드 사용액과 자산 점검','주간 회고와 다음 주 계획','충분한 휴식']).map(t=>[t,false]);
 function status(k){
  if(weekend(k))return '주말 체크리스트 · '+list(k).filter(x=>x[1]).length+' / '+list(k).length;
@@ -1680,7 +1680,7 @@ function go(k){key=k;editing=false;draw()}
 mini.onclick=()=>{go(today());show('tt')};
 function draw(){
  const i=idx(key),mon=monday(d(key)),w=weekend(key),a=list(key),off=skip(key);
- root.innerHTML='<div class="bar"><h2>TIMETABLE</h2><button id="ttToday">오늘</button><input aria-label="날짜 선택" type="date" id="ttDate" value="'+key+'"></div><div class="bar"><button id="ttPrev">‹ 이전 주</button><small class="fill" style="text-align:center">'+key.slice(0,7).replace('-',' . ')+'</small><button id="ttNext">다음 주 ›</button></div><div class="days">'+Array.from(wd,(x,j)=>{let p=plus(mon,j),v=dateKey(p);return '<button data-k="'+v+'" class="'+(v===key?'on ':'')+(v===today()?'today':'')+'">'+x+'<br>'+p.getDate()+'</button>'}).join('')+'</div><div class="strip" id="ttNow">'+(key===today()||w||off?status(key):key+' · '+wd[i]+'요일 시간표')+'</div><div id="ttBody"></div>';
+ root.innerHTML='<div class="bar"><h2>TIMETABLE</h2><button id="ttToday">오늘</button><input aria-label="날짜 선택" type="date" id="ttDate" value="'+key+'"></div><div class="bar"><button id="ttPrev">‹ 이전 주</button><small class="fill" style="text-align:center">'+key.slice(0,7).replace('-',' . ')+'</small><button id="ttNext">다음 주 ›</button></div><div class="days">'+Array.from(wd,(x,j)=>{let p=plus(mon,j),v=dateKey(p);return '<button data-k="'+v+'" class="'+(v===key?'on ':'')+(v===today()?'today':'')+'">'+x+'<br>'+p.getDate()+((special(v)||skip(v))?' •':'')+'</button>'}).join('')+'</div><div class="strip" id="ttNow">'+(key===today()||w||off?status(key):key+' · '+wd[i]+'요일 시간표')+'</div><div id="ttBody"></div>';
  $('ttToday').onclick=()=>go(today());$('ttDate').onchange=e=>{if(e.target.value)go(e.target.value)};
  $('ttPrev').onclick=()=>go(dateKey(plus(d(key),-7)));$('ttNext').onclick=()=>go(dateKey(plus(d(key),7)));
  root.querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>go(b.dataset.k));
@@ -1690,28 +1690,31 @@ function draw(){
  body.querySelectorAll('.row').forEach((r,j)=>{r.querySelector('input').onchange=e=>{a[j][1]=e.target.checked;set('checks',key,a)};r.querySelector('button').onclick=()=>set('checks',key,a.filter((_,n)=>n!==j))});
  body.querySelector('form').onsubmit=e=>{e.preventDefault();let t=e.target.elements[0].value.trim();if(t)set('checks',key,[...a,[t,false]])}
  }else{
- body.innerHTML='<div class="bar"><b class="fill">'+wd[i]+'요일</b><select aria-label="이 날짜 예외" id="ttOff">'+['','공휴일','연차','회식','기타'].map(x=>'<option value="'+x+'" '+(x===off?'selected':'')+'>'+(x||'기본 시간표')+'</option>').join('')+'</select>'+(off?'':'<button id="ttEdit">요일 편집</button>')+'</div><small>예외를 선택하면 이 날짜만 기본 시간표를 쉬어요.</small>';
- $('ttOff').onchange=e=>set('off',key,e.target.value||null);
+ const custom=special(key)||off;
+ body.innerHTML='<div class="bar"><b class="fill">'+wd[i]+'요일 · '+(custom?'하루 변경':'기본 일정')+'</b><button id="ttEdit" class="on">이날만 수정</button><button id="ttBase">기본 시간표 편집</button>'+(custom?'<button id="ttUndo">기본으로 복원</button>':'')+'</div><small>• 표시는 따로 변경한 날짜예요. 이날만 수정하면 다른 주에는 영향을 주지 않아요.</small>';
+ $('ttEdit').onclick=()=>edit(i,rows(key),false);
+ $('ttBase').onclick=()=>edit(i,regular(key),true);
+ if(custom)$('ttUndo').onclick=()=>{if(confirm(key+' 하루 변경을 지우고 기본 시간표로 돌아갈까요?')){if(db().off)delete db().off[key];set('dates',key,null)}};
  if(!off){
  let b=rows(key);
  body.insertAdjacentHTML('beforeend',b.map(([t,x,c],j)=>{let end=b[j+1]?.[0]||'24:00';return '<div class="row" data-start="'+t+'" data-end="'+end+'"><time>'+t+' – '+end+'</time><i style="--tone:'+tones[c]+'"></i><span>'+esc(x)+'</span><small>'+cats[c]+'</small></div>'}).join(''));
- $('ttEdit').onclick=()=>edit(i,b)
+
  }}
  tick()
 }
-function edit(i,b){
+function edit(i,b,weekly){
  editing=true;
- root.innerHTML='<h2>'+wd[i]+'요일 편집</h2><p>매주 '+wd[i]+'요일에 적용돼요. 시작 시간순으로 정렬되고 다음 활동이 시작될 때 끝나요.</p><form><div id="ttFields"></div><div class="bar"><button type="button" id="ttAdd">＋ 활동</button><button type="button" id="ttReset">기본안 불러오기</button><button type="button" id="ttCancel">취소</button><button class="on">저장</button></div><p role="alert"></p></form>';
+ root.innerHTML='<h2>'+(weekly?'매주 '+wd[i]+'요일 기본 시간표':key+' ('+wd[i]+') 하루 편집')+'</h2><p>'+(weekly?'별도로 수정한 날짜를 제외한 모든 '+wd[i]+'요일에 적용돼요.':'선택한 날짜에만 저장돼요.')+' 다음 활동의 시작 시간이 종료 시간이에요.</p><form><div id="ttFields"></div><div class="bar"><button type="button" id="ttAdd">＋ 활동</button><button type="button" id="ttReset">' + (weekly?'초기 시간표 불러오기':'요일 기본값 불러오기') + '</button><button type="button" id="ttCancel">취소</button><button class="on">저장</button></div><p role="alert"></p></form>';
  function add([t,x,c]){
  let r=document.createElement('div');r.className='edit';r.innerHTML='<input aria-label="시작" type="time" required value="'+t+'" '+(t==='00:00'?'readonly':'')+'><input type="text" aria-label="활동" required maxlength="80" value="'+esc(x)+'"><select aria-label="분류">'+cats.map((v,j)=>'<option '+(j===c?'selected':'')+'>'+v+'</option>').join('')+'</select><button type="button" aria-label="삭제" '+(t==='00:00'?'disabled':'')+'>×</button>';r.lastChild.onclick=()=>r.remove();$('ttFields').append(r)
  }
- b.forEach(add);$('ttAdd').onclick=()=>add(['','',0]);$('ttReset').onclick=()=>edit(i,base(i));$('ttCancel').onclick=()=>go(key);
+ b.forEach(add);$('ttAdd').onclick=()=>add(['','',0]);$('ttReset').onclick=()=>edit(i,weekly?base(i):regular(key),weekly);$('ttCancel').onclick=()=>go(key);
  root.querySelector('form').onsubmit=e=>{e.preventDefault();let a=Array.from(root.querySelectorAll('.edit'),r=>[r.children[0].value,r.children[1].value.trim(),r.children[2].selectedIndex]).sort((a,b)=>a[0].localeCompare(b[0]));
  if(a.some(([t,x],j)=>!x||t===a[j-1]?.[0])){root.querySelector('p[role]').textContent='활동 이름과 중복된 시작 시간을 확인해 주세요.';return}
- editing=false;set('plan',i,a)}
+ editing=false;if(weekly)set('plan',i,a);else{if(db().off)delete db().off[key];set('dates',key,JSON.stringify(a)===JSON.stringify(regular(key))?null:a)}}
 }
 const prev=show;show=function(p){prev(p);if(p==='tt')go(today());else editing=false;tick()};
-draw();setInterval(()=>{if(last!==state||seen!==today()){last=state;let k=seen===key?today():key;seen=today();if(!editing)go(k)}tick()},10000);
+seen=today();draw();setInterval(()=>{if(last!==state||seen!==today()){last=state;let k=seen===key?today():key;seen=today();if(!editing)go(k)}tick()},10000);
 })();
 </script>
 </body></html>
