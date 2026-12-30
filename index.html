@@ -1433,16 +1433,34 @@ function planBlank(){return {income:[],alloc:[]}}
 function planTotal(a){return a.reduce((s,x)=>s+(Number(x.amount)||0),0)}
 function budgetPlan(parent){
  const store=book.budgetPlan??={template:planBlank(),months:{}};store.months??={};store.template??=planBlank();
- const p=store.months[month]||planCopy(store.template);p.income??=[];p.alloc??=[];
- const shell=el('details',{className:'ledger-installments v99-plan',open:planOpen},parent);shell.ontoggle=()=>planOpen=shell.open;
+ const id=month, prev=shiftMonth(id,-1), next=shiftMonth(id,1);
+ const label=m=>m.split('-')[0]+'년 '+Number(m.split('-')[1])+'월';
+ const defaults=store.defaultsFrom??={};
+ function baseFor(m){
+   const start=Object.keys(defaults).filter(k=>k<=m).sort().pop();
+   return start?defaults[start]:store.template;
+ }
+ const p=planCopy(store.months[id]||baseFor(id));p.income??=[];p.alloc??=[];
+ const shell=el('details',{className:'ledger-installments v99-plan',open:planOpen},parent);
  const summary=el('summary',{},shell),body=el('div',{className:'v99-body'},shell);
- const commit=()=>{store.months[month]=p;persist()};
+ const commit=()=>{store.months[id]=planCopy(p);persist()};
+ function startPlan(){if(!store.months[id]){commit();refresh()}}
+ shell.ontoggle=()=>{if(!shell.isConnected)return;planOpen=shell.open;if(planOpen)startPlan()};
  const text=(tag,t,par)=>el(tag,{textContent:t},par);
- text('p','월급을 어떻게 배분할지 계획하는 공간입니다. 계획은 실제 거래를 생성하지 않습니다.',body);
+ text('p','처음 열면 기본 예산을 복사합니다. 수정한 내용은 '+label(id)+'에만 자동 저장되며 실제 거래에는 영향을 주지 않습니다.',body);
  const actions=el('div',{className:'v99-actions'},body);
  const source=text('small','',actions);
- el('button',{type:'button',textContent:'현재 계획을 기본 예산으로 저장',onclick:()=>{if(!confirm('현재 계획을 앞으로 새로 여는 달의 기본 예산으로 사용할까요? 이미 저장한 월별 계획은 유지됩니다.'))return;store.template=planCopy(p);commit();render()}},actions);
- el('button',{type:'button',textContent:'기본 예산 불러오기',onclick:()=>{if(!confirm('이달 계획만 기본 예산으로 교체할까요? 실제 거래는 유지됩니다.'))return;store.months[month]=planCopy(store.template);persist();render()}},actions);
+ function applyPlan(value,from){
+   if(!confirm(label(id)+' 계획을 '+from+'으로 교체할까요? 다른 달은 그대로 유지됩니다.'))return;
+   store.months[id]=planCopy(value);persist();render()
+ }
+ const copyPrevious=el('button',{type:'button',textContent:'지난달 계획 복사',disabled:!store.months[prev],title:store.months[prev]?label(prev)+' 계획 가져오기':'지난달에 저장한 계획이 없습니다.',onclick:()=>applyPlan(store.months[prev],'지난달 계획')},actions);
+ el('button',{type:'button',textContent:'기본 예산 불러오기',onclick:()=>applyPlan(baseFor(id),'기본 예산')},actions);
+ el('button',{type:'button',textContent:'다음 달부터 기본 예산으로 설정',onclick:()=>{
+   const later=Object.keys(defaults).filter(k=>k>next).sort()[0];
+   if(!confirm(label(next)+'부터 새로 여는 달에 이 계획을 기본으로 사용할까요? 이미 저장된 계획은 유지됩니다.'+(later?' '+label(later)+'부터는 기존에 지정한 기본 예산이 적용됩니다.':'')))return;
+   defaults[next]=planCopy(p);commit();render()
+ }},actions);
  const metrics=el('div',{className:'ledger-cards'},body),vals=[];for(const label of ['예상 수입','배분 예산','미배분 예산']){const c=el('div',{},metrics);text('small',label,c);vals.push(text('strong','',c))}
  const columns=el('div',{className:'v99-columns'},body);
  const colors=['#72977a','#b6a076','#829ab4','#b68a9c','#8e86ae','#a4af80','#d0a17e','#669c9b'];
@@ -1454,9 +1472,9 @@ function budgetPlan(parent){
  const dl=el('datalist',{id:'v99-categories'},body);for(const c of new Set(['고정비','구독비','여가비','식비','교통비','생활비','쇼핑','의료비','저축','투자','대출 상환','할부','기타',...book.rows.map(r=>r.category).filter(Boolean)]))el('option',{value:c},dl);
  editor('income','INCOME · 수입 계획');editor('alloc','ALLOCATION · 예산 배분');
  const chart=el('section',{className:'v99-box'},body);text('h3','예산 배분 비율',chart);const visual=el('div',{className:'v99-visual'},chart),donut=el('div',{className:'v99-donut',role:'img'},visual),legend=el('div',{className:'v99-legend'},visual);
- function refresh(){const inc=planTotal(p.income),alloc=planTotal(p.alloc),left=inc-alloc;summary.textContent='BUDGET PLAN · 월간 예산 계획 · 미배분 '+money(left)+'원';source.textContent=store.months[month]?'이달 개별 계획':'기본 예산 적용 중';[inc,alloc,left].forEach((v,i)=>vals[i].textContent=money(v)+'원');vals[2].classList.toggle('v99-over',left<0);
+ function refresh(){const inc=planTotal(p.income),alloc=planTotal(p.alloc),left=inc-alloc;summary.textContent='월간 예산 계획 · '+label(id)+' · 미배분 '+money(left)+'원';source.textContent=label(id)+' 전용 · 자동 저장';[inc,alloc,left].forEach((v,i)=>vals[i].textContent=money(v)+'원');vals[2].classList.toggle('v99-over',left<0);
  const groups=new Map();for(const x of p.alloc){const c=x.category||'기타';groups.set(c,(groups.get(c)||0)+Number(x.amount||0))}legend.replaceChildren();let angle=0,segments=[];[...groups].filter(([,n])=>n>0).forEach(([c,n],i)=>{const end=angle+n/Math.max(1,alloc)*360,color=colors[i%colors.length];segments.push(`${color} ${angle}deg ${end}deg`);angle=end;const l=el('div',{},legend);el('i',{style:'background:'+color},l);text('span',c+' · '+money(n)+'원',l)});donut.style.background=segments.length?'conic-gradient('+segments.join(',')+')':'#dce2d7';donut.setAttribute('aria-label','배분 예산 '+money(alloc)+'원');donut.replaceChildren();text('span',money(alloc)+'원',donut);
- }refresh();
+ }refresh();if(shell.open)startPlan();
 }
 function render(){if(!book||!key)return gate();methods();const collected=collectFixed();const generated=generateFixed();if(collected||generated)persist();page.replaceChildren();const head=el('div',{className:'ledger-head'},page);el('h2',{textContent:'BUDGET · 나의 가계부'},head);const m=el('input',{type:'month',value:month},head);m.onchange=()=>{if(m.value){month=m.value;render()}};el('button',{textContent:'🔒 잠금',onclick:lock},head);const rows=book.rows.filter(r=>!r.legacyPlan&&r.date.startsWith(month)).sort((a,b)=>a.date.localeCompare(b.date));const plans=book.rows.filter(isInstallment);const bills=paymentsAt(month);const billing=plans.filter(r=>due(r,month)>0);const accounting=rows;const sum=t=>accounting.filter(r=>r.type===t).reduce((s,r)=>s+(Number(r.amount)||0),0);const income=sum('수입'),expense=sum('지출'),opening=Number(book.opening[month]||0);const cash=rows.filter(r=>r.type==='지출'&&!isCredit(r)&&(!r.fixedId||r.fixedPaid)).reduce((s,r)=>s+Number(r.amount||0),0)+bills.filter(x=>x.paid).reduce((s,x)=>s+x.amount,0);const cards=el('div',{className:'ledger-cards'},page);for(const [label,val] of [['월 수입',income],['월 총소비 (구매 기준)',expense],['월 실제 출금 (납부 확인)',cash],['현금성 잔액',opening+income-cash]]){const c=el('div',{},cards);el('small',{textContent:label},c);el('strong',{textContent:money(val)+'원'},c)}
 goalBudgetPanel(page,book,persist,render,month);budgetPlan(page);
